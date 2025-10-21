@@ -16,10 +16,6 @@
   },
   "homepage": "https://github.com/freshcodes/strapi-plugin-link-field#readme",
   "type": "commonjs",
-  "engines": {
-    "node": ">=18.0.0 <=22.x.x",
-    "npm": ">=6.0.0"
-  },
   "strapi": {
     "kind": "plugin",
     "name": "link-field",
