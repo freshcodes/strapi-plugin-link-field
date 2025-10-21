@@ -5,7 +5,8 @@
   "license": "ISC",
   "author": "Fresh Codes <hello@fresh.codes>",
   "keywords": [
-    "strapi"
+    "strapi",
+    "plugin"
   ],
   "repository": {
     "type": "git",
