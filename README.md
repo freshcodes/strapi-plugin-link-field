@@ -64,3 +64,9 @@ type LinkFieldData = {
   url?: string
 }
 ```
+
+## License
+
+[MIT License](LICENSE)
+
+Made by [Fresh Codes](https://fresh.codes).

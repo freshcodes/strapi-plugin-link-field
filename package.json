@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "name": "@fresh.codes/strapi-plugin-link-field",
   "description": "A custom field that provides link details to a resource, a file, or a plain text url.",
-  "license": "ISC",
+  "license": "MIT",
   "author": "Fresh Codes <hello@fresh.codes>",
   "keywords": [
     "strapi",
