@@ -1,0 +1,5 @@
+{
+  "link-field.plugin.name": "Champ de Lien",
+  "link-field.label": "Champ de Lien",
+  "link-field.description": "Un champ de lien flexible prenant en charge les URLs, fichiers et relations"
+}
