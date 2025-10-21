@@ -1,10 +1,6 @@
 import type { Core } from '@strapi/strapi'
 
 const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
-  index(ctx) {
-    ctx.body = strapi.plugin('link-field').service('service').getWelcomeMessage()
-  },
-
   async getRelations(ctx) {
     try {
       const relations = strapi.plugin('link-field').service('service').getConfiguredRelations()
