@@ -37,12 +37,6 @@
     "prepublishOnly": "npm run build",
     "prepare": "husky"
   },
-  "lint-staged": {
-    "*": [
-      "npm run lint:fix",
-      "npm run format"
-    ]
-  },
   "dependencies": {
     "@strapi/design-system": "^2.0.0-rc.26",
     "@strapi/icons": "^2.0.0-rc.26",
