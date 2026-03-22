@@ -21,14 +21,16 @@ module.exports = {
     enabled: true,
     config: {
       relations: {
-        'api::article.article': {
-          urlTemplate: '/articles/{slug}',
-        },
         'api::page.page': {
           urlTemplate: '/pages/{slug}',
         },
         'api::product.product': {
           urlTemplate: '/products/{id}',
+        },
+        // there is also the support for nested subpaths within the same entity (as long as they exist)
+        'api::article.article': {
+          urlTemplate:
+            '/articles/{article_category.article_category_group.slug}/{article_category.slug}/{slug}',
         },
       },
     },
@@ -41,7 +43,7 @@ Template variables are replaced with actual values from the related content:
 - `{id}` → Content ID
 - `{slug}` → Content slug
 - `{title}` → Content title
-- Any other field name from the content
+- Any other field name from the content (it can be also a reference to a relation with other entities, as long as you specify the final field eg. slug, documentId)
 
 ## Data Structure
 

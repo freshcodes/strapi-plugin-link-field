@@ -10,6 +10,7 @@ export type LinkFieldValue = {
 
 export type LinkFieldRelatedData = {
   id?: number | null
+  documentId?: string | null
   url?: string | null
   title?: string | null
   name?: string | null

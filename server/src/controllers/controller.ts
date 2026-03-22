@@ -41,8 +41,8 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
         ctx.throw(400, 'Field data is required')
       }
 
-      const generatedUrl = strapi
-        .plugin('link-field') // Changed from 'strapi-plugin-link-field'
+      const generatedUrl = await strapi
+        .plugin('link-field')
         .service('service')
         .generateUrl(fieldData)
 

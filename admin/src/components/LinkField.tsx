@@ -52,6 +52,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
   const [isInitialized, setIsInitialized] = useState(false)
   const [isLoadingRelations, setIsLoadingRelations] = useState(false)
   const [showMediaLibrary, setShowMediaLibrary] = useState(false)
+  const [isGeneratingUrl, setIsGeneratingUrl] = useState(false)
 
   // Refs for URL generation debouncing and loop prevention
   const isGeneratingUrlRef = useRef(false)
@@ -129,6 +130,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
 
     isGeneratingUrlRef.current = true
     lastGeneratedValueRef.current = currentValueHash
+    setIsGeneratingUrl(true)
 
     try {
       const { data } = await post('/link-field/generate-url', {
@@ -150,6 +152,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
       }
     } finally {
       isGeneratingUrlRef.current = false
+      setIsGeneratingUrl(false)
     }
   }, [value, post, name, onChange])
 
@@ -368,9 +371,15 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
             Open in new tab
           </Checkbox>
           <Box>
-            <Typography variant='pi' textColor='neutral600' fontWeight='bold'>
-              {value.url}
-            </Typography>
+            {isGeneratingUrl ? (
+              <Typography variant='pi' textColor='neutral500'>
+                Generating…
+              </Typography>
+            ) : (
+              <Typography variant='pi' textColor='neutral600' fontWeight='bold'>
+                {value.url}
+              </Typography>
+            )}
           </Box>
         </Flex>
       </Flex>
