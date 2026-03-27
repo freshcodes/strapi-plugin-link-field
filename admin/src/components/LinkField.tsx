@@ -282,13 +282,13 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
           </Flex>
         )
       default:
-        if (value.linkType && relations.includes(value.linkType)) {
+        if (value.linkType && relations.includes(value.linkType) && !isLoadingRelations) {
           return (
             <SingleSelect
               placeholder='Select item'
-              value={value.relatedData?.id?.toString() || ''}
-              onChange={(selectedId: string) => {
-                const selected = relationOptions.find((opt) => opt.id?.toString() === selectedId)
+              value={value.relatedData?.id}
+              onChange={(selectedId: number) => {
+                const selected = relationOptions.find((opt) => +(opt.id as number) === +selectedId)
                 handleChange('relatedData', selected)
               }}
               disabled={disabled}
@@ -297,7 +297,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
               }}
             >
               {relationOptions.map((option) => (
-                <SingleSelectOption key={option.id} value={option.id?.toString()}>
+                <SingleSelectOption key={option.id} value={+(option.id as number)}>
                   {option.title || option.name || option.slug || `Item ${option.id}`}
                 </SingleSelectOption>
               ))}
