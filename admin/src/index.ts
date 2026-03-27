@@ -2,6 +2,7 @@ import { getTranslation } from './utils/getTranslation'
 import { PLUGIN_ID } from './pluginId'
 import { Initializer } from './components/Initializer'
 import { PluginIcon } from './components/PluginIcon'
+import RegenerateUrlsButton from './components/RegenerateUrlsButton'
 import { StrapiApp } from '@strapi/strapi/admin'
 
 export default {
@@ -55,6 +56,13 @@ export default {
           },
         ],
       },
+    })
+  },
+
+  bootstrap(app: StrapiApp) {
+    app.getPlugin('content-manager').injectComponent('listView', 'actions', {
+      name: 'link-field-regenerate-urls',
+      Component: RegenerateUrlsButton,
     })
   },
 

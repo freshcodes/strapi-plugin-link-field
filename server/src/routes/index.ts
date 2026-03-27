@@ -17,6 +17,14 @@ const adminRoutes = [
   },
   {
     method: 'POST',
+    path: '/relations/:relationKey/regenerate-urls',
+    handler: 'controller.regenerateUrls',
+    config: {
+      policies: [],
+    },
+  },
+  {
+    method: 'POST',
     path: '/generate-url',
     handler: 'controller.generateUrl',
     config: {

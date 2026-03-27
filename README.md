@@ -67,6 +67,11 @@ type LinkFieldData = {
 }
 ```
 
+## Batch Update
+
+Anytime you want to change the plugin configuration, so that the url template changes, you can use the "Regenerate Urls" button on the list view of the defined entities in order to batch update all of the entities that are using the Link custom field in their schema (also in 1 level nested relations such as dynamic-zones).
+This will update all of the "published" documents (in case of a draft/publish enabled content-type), since the drafts will always require a manual check.
+
 ## License
 
 [MIT License](LICENSE)

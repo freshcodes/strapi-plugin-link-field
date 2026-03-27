@@ -1,4 +1,4 @@
-import type { LinkFieldValue } from '../../../types'
+import type { GenericStrapiComponentWithLink, LinkFieldValue } from '../../../types'
 import type { Core } from '@strapi/strapi'
 import type { UID } from '@strapi/strapi'
 
@@ -45,8 +45,8 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
           console.error('Service: invalid relation key format:', relationKey)
           return []
         }
-
-        const query: Parameters<typeof strapi.entityService.findMany>[1] = {}
+        //@ts-expect-error any
+        const query: { filters: { [key: string]: unknown } } = {}
 
         if (search) {
           query.filters = {
@@ -64,10 +64,10 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
           return []
         }
 
-        const entities = await strapi.entityService.findMany(
-          relationKey as UID.CollectionType,
-          query,
-        )
+        const entities = await strapi.documents(relationKey as UID.CollectionType).findMany({
+          ...query,
+          status: 'published',
+        })
 
         return entities || []
       } catch (error) {
@@ -76,7 +76,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
       }
     },
 
-    async generateUrl(fieldData: LinkFieldValue) {
+    async generateUrl(fieldData: LinkFieldValue): Promise<string | boolean> {
       try {
         if (!fieldData?.linkType || !fieldData?.relatedData) {
           return ''
@@ -100,9 +100,13 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
               const populate = buildPopulate(dottedPaths)
               const populated = await strapi
                 .documents(linkType as UID.CollectionType)
-                .findOne({ documentId: relatedData.documentId, populate })
+                .findOne({ documentId: relatedData.documentId, populate, status: 'published' })
               if (populated) {
                 data = { ...data, ...populated }
+              } else {
+                // the entry is not found, probably has been deleted
+                console.warn('An entry has not been found, documentId: ', relatedData.documentId)
+                return false
               }
             }
 
@@ -144,6 +148,153 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
         console.error('Service: error getting configured relations:', error)
         return []
       }
+    },
+
+    async regenerateUrlsForRelation(relationKey: string) {
+      const config = this.getPluginConfig()
+      const relationConfig = config.relations?.[relationKey]
+
+      if (!relationConfig?.urlTemplate) {
+        throw new Error(`No URL template configured for "${relationKey}"`)
+      }
+
+      let updated = 0
+      let skipped = 0
+      let errors = 0
+
+      // Scan every api:: content type looking for link-field attributes
+      for (const [uid, contentType] of Object.entries(strapi.contentTypes)) {
+        if (!uid.startsWith('api::')) continue
+
+        const linkFieldAttrs = Object.entries(contentType.attributes)
+          .filter(
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            ([, attr]: [string, any]) =>
+              attr.customField === 'plugin::link-field.link-field' || attr.type === 'dynamiczone',
+          )
+          .map(([name]) => name)
+
+        if (linkFieldAttrs.length === 0) continue
+
+        // Paginate through all documents of this content type
+        const PAGE_SIZE = 100
+        let offset = 0
+        while (true) {
+          let batch: Record<string, unknown>[]
+          try {
+            batch = (await strapi.documents(uid as UID.CollectionType).findMany({
+              start: offset,
+              limit: PAGE_SIZE,
+              status: 'published',
+              populate: '*',
+            })) as Record<string, unknown>[]
+          } catch (err) {
+            console.error(`Service: failed to fetch documents for ${uid}:`, err)
+            break
+          }
+
+          if (!batch || batch.length === 0) break
+
+          for (const entity of batch) {
+            for (const attr of linkFieldAttrs) {
+              const fieldData = entity[attr] as LinkFieldValue | null | unknown[]
+              /**
+               * check if is a direct field of LinkField or
+               * a nested component or dynamic zone entry
+               */
+              if (Array.isArray(fieldData)) {
+                /**
+                 * we have to mantain the id of the untouched components,
+                 * so that we do not eliminate them during the update
+                 */
+                //@ts-expect-error unknown
+                if (fieldData.some((x) => (x.link as LinkFieldValue)?.linkType)) {
+                  try {
+                    // some of the fields have a nested link component
+                    const updateObj: GenericStrapiComponentWithLink[] = []
+                    for (const x of fieldData) {
+                      const component = x as GenericStrapiComponentWithLink
+                      if (component.link) {
+                        const newUrl = await this.generateUrl(component.link)
+                        if (typeof newUrl === 'string') {
+                          // the generateUrl has returned a new string
+                          updateObj.push({
+                            __component: component.__component,
+                            // id: component.id,
+                            link: {
+                              ...component.link,
+                              url: newUrl,
+                            },
+                          })
+                        } else {
+                          // the generateUrl has return either "" or false
+                          updateObj.push({
+                            __component: component.__component,
+                            // id: component.id,
+                            link: {},
+                          })
+                        }
+                      } else {
+                        updateObj.push({
+                          __component: component.__component,
+                          id: component.id,
+                        })
+                      }
+                    }
+                    await strapi.documents(uid as UID.CollectionType).update({
+                      documentId: entity.documentId as string,
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      data: { [attr]: updateObj } as any,
+                      status: 'published',
+                    })
+                    updated++
+                  } catch (error) {
+                    console.error(
+                      `Service: failed to regenerate URL for ${uid} documentId=${entity.documentId}:`,
+                      error,
+                    )
+                    errors++
+                  }
+                }
+              } else {
+                if (
+                  !fieldData ||
+                  fieldData.linkType !== relationKey ||
+                  !fieldData.relatedData?.documentId
+                ) {
+                  skipped++
+                  continue
+                }
+
+                try {
+                  const newUrl = await this.generateUrl(fieldData)
+                  if (!newUrl || newUrl === fieldData.url) {
+                    skipped++
+                    continue
+                  }
+                  await strapi.documents(uid as UID.CollectionType).update({
+                    documentId: entity.documentId as string,
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    data: { [attr]: { ...fieldData, url: newUrl } } as any,
+                  })
+                  updated++
+                } catch (err) {
+                  console.error(
+                    `Service: failed to regenerate URL for ${uid} documentId=${entity.documentId}:`,
+                    err,
+                  )
+                  errors++
+                }
+              }
+            }
+          }
+
+          if (batch.length < PAGE_SIZE) break
+          offset += PAGE_SIZE
+        }
+      }
+
+      return { updated, skipped, errors }
     },
   }
 }

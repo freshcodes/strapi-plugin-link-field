@@ -6,6 +6,7 @@ export type LinkFieldValue = {
   relatedData?: LinkFieldRelatedData | null
   text?: string | null
   url?: string | null
+  id?: number
 }
 
 export type LinkFieldRelatedData = {
@@ -16,4 +17,15 @@ export type LinkFieldRelatedData = {
   name?: string | null
   slug?: string | null
   [key: string]: unknown
+}
+
+export type GenericStrapiComponent = {
+  __component: string
+  id: number
+}
+
+export type GenericStrapiComponentWithLink = {
+  __component: string
+  id?: number
+  link?: LinkFieldValue
 }
