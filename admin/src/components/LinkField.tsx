@@ -13,6 +13,7 @@ import {
 import { File } from '@strapi/icons'
 import { useFetchClient, useStrapiApp } from '@strapi/strapi/admin'
 import { Checkbox } from '@strapi/design-system'
+import { useQueryParams } from '@strapi/strapi/admin'
 
 interface LinkFieldProps {
   name: string
@@ -45,6 +46,8 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
     } as LinkFieldValue)
 
   const { get, post } = useFetchClient()
+  const [{ query }] = useQueryParams()
+  const locale = ((query as any).plugins as any)?.i18n?.locale as string | undefined
 
   // State for resources
   const [relations, setRelations] = useState<string[]>([])
@@ -95,7 +98,9 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
   const fetchRelationOptions = useCallback(
     async (relationKey: string, search?: string) => {
       try {
-        const params = search ? `?search=${encodeURIComponent(search)}` : ''
+        const params = search
+          ? `?search=${encodeURIComponent(search)}&locale=${locale}`
+          : `?locale=${locale}`
         const { data } = await get(`/link-field/relations/${relationKey}/options${params}`)
         setRelationOptions(data.options || [])
       } catch (error) {
@@ -103,7 +108,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
         setRelationOptions([])
       }
     },
-    [get],
+    [get, locale],
   )
 
   // Generate URL for resources only
@@ -173,7 +178,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
     } else {
       setRelationOptions([])
     }
-  }, [value.linkType, relations, fetchRelationOptions])
+  }, [value.linkType, relations, fetchRelationOptions, locale])
 
   // Handle URL generation and file URL setting
   useEffect(() => {

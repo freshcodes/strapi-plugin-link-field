@@ -39,14 +39,14 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
       }
     },
 
-    async getRelationOptions(relationKey: string, search?: string) {
+    async getRelationOptions(relationKey: string, search?: string, locale?: string) {
       try {
         if (!relationKey || !relationKey.startsWith('api::')) {
           console.error('Service: invalid relation key format:', relationKey)
           return []
         }
         //@ts-expect-error any
-        const query: { filters: { [key: string]: unknown } } = {}
+        const query: { filters: { [key: string]: unknown }; locale: string } = {}
 
         if (search) {
           query.filters = {
@@ -56,6 +56,10 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
               { slug: { $containsi: search } },
             ],
           }
+        }
+
+        if (locale) {
+          query.locale = locale
         }
 
         const contentType = strapi.contentTypes[relationKey]
@@ -168,7 +172,6 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
 
         const linkFieldAttrs = Object.entries(contentType.attributes)
           .filter(
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             ([, attr]: [string, any]) =>
               attr.customField === 'plugin::link-field.link-field' || attr.type === 'dynamiczone',
           )
@@ -243,7 +246,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
                     }
                     await strapi.documents(uid as UID.CollectionType).update({
                       documentId: entity.documentId as string,
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
                       data: { [attr]: updateObj } as any,
                       status: 'published',
                     })
@@ -274,7 +277,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
                   }
                   await strapi.documents(uid as UID.CollectionType).update({
                     documentId: entity.documentId as string,
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
                     data: { [attr]: { ...fieldData, url: newUrl } } as any,
                   })
                   updated++

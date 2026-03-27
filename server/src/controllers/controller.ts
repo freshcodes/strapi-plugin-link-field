@@ -15,8 +15,8 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
   async getRelationOptions(ctx) {
     try {
       const { relationKey } = ctx.params
-      const { search } = ctx.query
-
+      const { search, locale } = ctx.query
+      console.log('controller', locale)
       if (!relationKey) {
         ctx.throw(400, 'Relation key is required')
       }
@@ -24,7 +24,7 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
       const options = await strapi
         .plugin('link-field') // Changed from 'strapi-plugin-link-field'
         .service('service')
-        .getRelationOptions(relationKey, search)
+        .getRelationOptions(relationKey, search, locale)
 
       ctx.body = { options }
     } catch (error) {
