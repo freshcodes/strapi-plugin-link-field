@@ -72,6 +72,31 @@ type LinkFieldData = {
 Anytime you want to change the plugin configuration, so that the url template changes, you can use the "Regenerate Urls" button on the list view of the defined entities in order to batch update all of the entities that are using the Link custom field in their schema (also in 1 level nested relations such as dynamic-zones).
 This will update all of the "published" documents (in case of a draft/publish enabled content-type), since the drafts will always require a manual check.
 
+## Localizations support
+
+This plugin supports also the i18n native plugin offered by Strapi. The related entities will automatically pick the correct entities based on the locale provided by the admin panel.
+You may also specify a custom translations map with the key of the ISO-code provided by Strapi if you want to have different routes based on the locale (eg.: in "en" locale you may want `/articles/slug-of-the-article` and in "it" you may want `/articoli/slug-of-the-article`).
+To do so you can extend the configuration like this:
+
+```javascript
+ config: {
+      translationsMap: {
+        en: {
+          articles: "articles",
+        },
+        it: {
+          articles: "articoli",
+        },
+      },
+      relations: {
+        "api::article.article": {
+          urlTemplate:
+            "/[articles]/{article_category.article_category_group.slug}/{article_category.slug}/{slug}",
+        },
+      }
+ }
+```
+
 ## License
 
 [MIT License](LICENSE)
