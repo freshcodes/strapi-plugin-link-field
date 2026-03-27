@@ -140,6 +140,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
     try {
       const { data } = await post('/link-field/generate-url', {
         fieldData: value,
+        locale,
       })
       const newGeneratedUrl = data.generatedUrl || ''
 
@@ -159,7 +160,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
       isGeneratingUrlRef.current = false
       setIsGeneratingUrl(false)
     }
-  }, [value, post, name, onChange])
+  }, [value, post, name, onChange, locale])
 
   // Initialize relations on mount
   useEffect(() => {

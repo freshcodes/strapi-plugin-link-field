@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { Button, Flex, Typography } from '@strapi/design-system'
-import { useFetchClient } from '@strapi/strapi/admin'
+import { useFetchClient, useQueryParams } from '@strapi/strapi/admin'
 import { useMatch } from 'react-router-dom'
 
 interface RegenerateResult {
@@ -11,6 +11,9 @@ interface RegenerateResult {
 
 const RegenerateUrlsButton: React.FC = () => {
   const { post, get } = useFetchClient()
+  const [{ query }] = useQueryParams()
+  const locale = ((query as any).plugins as any)?.i18n?.locale as string | undefined
+
   const [configuredRelations, setConfiguredRelations] = useState<string[]>([])
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
   const [result, setResult] = useState<RegenerateResult | null>(null)
@@ -30,13 +33,15 @@ const RegenerateUrlsButton: React.FC = () => {
     setStatus('loading')
     setResult(null)
     try {
-      const { data } = await post(`/link-field/relations/${collectionType}/regenerate-urls`, {})
+      const { data } = await post(`/link-field/relations/${collectionType}/regenerate-urls`, {
+        locale,
+      })
       setResult(data)
       setStatus('done')
     } catch {
       setStatus('error')
     }
-  }, [collectionType, post])
+  }, [collectionType, post, locale])
 
   // Only render when the current list view is a configured relation
   if (!collectionType || !configuredRelations.includes(collectionType)) {

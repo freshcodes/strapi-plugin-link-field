@@ -31,11 +31,14 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
   return {
     getPluginConfig() {
       try {
-        const config = strapi.config.get('plugin.link-field', { relations: {} })
+        const config = strapi.config.get('plugin.link-field', {
+          relations: {},
+          translationsMap: {},
+        })
         return config
       } catch (error) {
         console.error('Service: error getting plugin config:', error)
-        return { relations: {} }
+        return { relations: {}, translationsMap: {} }
       }
     },
 
@@ -80,7 +83,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
       }
     },
 
-    async generateUrl(fieldData: LinkFieldValue): Promise<string | boolean> {
+    async generateUrl(fieldData: LinkFieldValue, locale: string): Promise<string | boolean> {
       try {
         if (!fieldData?.linkType || !fieldData?.relatedData) {
           return ''
@@ -90,6 +93,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
 
         if (relatedData && linkType.startsWith('api::')) {
           const config = this.getPluginConfig()
+          const translationsMap = config.translationsMap
           const relationConfig = config.relations[linkType]
 
           if (relationConfig?.urlTemplate) {
@@ -97,6 +101,22 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
             const dottedPaths = [...relationConfig.urlTemplate.matchAll(/\{([\w.]+)\}/g)]
               .map((m) => m[1])
               .filter((p) => p.includes('.'))
+            // Extract all keys to translate
+            const keysToTranslate = [...relationConfig.urlTemplate.matchAll(/\[(\w+)\]/g)].map(
+              (m) => m[1],
+            )
+            let urlTemplate = relationConfig.urlTemplate
+            /**
+             * if there are keys to translate
+             * prepare the url template with the correct translation
+             */
+            if (keysToTranslate.length > 0) {
+              for (const key of keysToTranslate) {
+                if (translationsMap[locale][key]) {
+                  urlTemplate = urlTemplate.replace(`[${key}]`, translationsMap[locale][key])
+                }
+              }
+            }
 
             let data: Record<string, unknown> = { ...relatedData }
 
@@ -114,7 +134,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
               }
             }
 
-            return this.processUrlTemplate(relationConfig.urlTemplate, data)
+            return this.processUrlTemplate(urlTemplate, data)
           }
         }
 
@@ -154,9 +174,15 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
       }
     },
 
-    async regenerateUrlsForRelation(relationKey: string) {
+    async regenerateUrlsForRelation(relationKey: string, locale: string) {
       const config = this.getPluginConfig()
       const relationConfig = config.relations?.[relationKey]
+      /**
+       * this makes possilbe to access the various locales
+       * in case it will be decided to use another type of batch operation
+       * rn the decided approach is to manually go to the various locales list view and click on the regenerate url
+       */
+      // const locales = await strapi.plugin('i18n').service('locales').find()
 
       if (!relationConfig?.urlTemplate) {
         throw new Error(`No URL template configured for "${relationKey}"`)
@@ -188,6 +214,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
             batch = (await strapi.documents(uid as UID.CollectionType).findMany({
               start: offset,
               limit: PAGE_SIZE,
+              locale,
               status: 'published',
               populate: '*',
             })) as Record<string, unknown>[]
@@ -218,7 +245,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
                     for (const x of fieldData) {
                       const component = x as GenericStrapiComponentWithLink
                       if (component.link) {
-                        const newUrl = await this.generateUrl(component.link)
+                        const newUrl = await this.generateUrl(component.link, locale)
                         if (typeof newUrl === 'string') {
                           // the generateUrl has returned a new string
                           updateObj.push({
@@ -246,7 +273,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
                     }
                     await strapi.documents(uid as UID.CollectionType).update({
                       documentId: entity.documentId as string,
-
+                      locale,
                       data: { [attr]: updateObj } as any,
                       status: 'published',
                     })
@@ -270,14 +297,14 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
                 }
 
                 try {
-                  const newUrl = await this.generateUrl(fieldData)
+                  const newUrl = await this.generateUrl(fieldData, locale)
                   if (!newUrl || newUrl === fieldData.url) {
                     skipped++
                     continue
                   }
                   await strapi.documents(uid as UID.CollectionType).update({
                     documentId: entity.documentId as string,
-
+                    locale,
                     data: { [attr]: { ...fieldData, url: newUrl } } as any,
                   })
                   updated++

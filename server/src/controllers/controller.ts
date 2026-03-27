@@ -36,6 +36,7 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
   async regenerateUrls(ctx) {
     try {
       const { relationKey } = ctx.params
+      const { locale } = ctx.request.body
       if (!relationKey) {
         ctx.throw(400, 'Relation key is required')
       }
@@ -43,7 +44,7 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
       const result = await strapi
         .plugin('link-field')
         .service('service')
-        .regenerateUrlsForRelation(relationKey)
+        .regenerateUrlsForRelation(relationKey, locale)
 
       ctx.body = result
     } catch (error) {
@@ -54,7 +55,7 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
 
   async generateUrl(ctx) {
     try {
-      const { fieldData } = ctx.request.body
+      const { fieldData, locale } = ctx.request.body
 
       if (!fieldData) {
         ctx.throw(400, 'Field data is required')
@@ -63,7 +64,7 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
       const generatedUrl = await strapi
         .plugin('link-field')
         .service('service')
-        .generateUrl(fieldData)
+        .generateUrl(fieldData, locale)
 
       ctx.body = { generatedUrl }
     } catch (error) {
