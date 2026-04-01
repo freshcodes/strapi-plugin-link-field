@@ -75,27 +75,25 @@ This will update all of the "published" documents (in case of a draft/publish en
 ## Localizations support
 
 This plugin supports also the i18n native plugin offered by Strapi. The related entities will automatically pick the correct entities based on the locale provided by the admin panel.
-You may also specify a custom translations map with the key of the ISO-code provided by Strapi if you want to have different routes based on the locale (eg.: in "en" locale you may want `/articles/slug-of-the-article` and in "it" you may want `/articoli/slug-of-the-article`).
 To do so you can extend the configuration like this:
 
 ```javascript
  config: {
-      translationsMap: {
-        en: {
-          articles: "articles",
-        },
-        it: {
-          articles: "articoli",
-        },
-      },
       relations: {
-        "api::article.article": {
-          urlTemplate:
-            "/[articles]/{article_category.article_category_group.slug}/{article_category.slug}/{slug}",
+        'api::page.page': {
+          urlTemplate: '/pages/{slug}',
+        },
+        'api::article.article': {
+          urlTemplate: {
+            en: '/articles/{slug}',
+            it: '/articoli/{slug}',
+          },
         },
       }
  }
 ```
+
+By changing the value of `urlTemplate` from string to an object, the plugin will automatically recognize that you're setting up different values for each locale, where the key of the object must be the ISO-code value of the locale present in the Strapi installation.
 
 ## License
 
