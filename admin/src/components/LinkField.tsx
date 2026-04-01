@@ -13,6 +13,7 @@ import {
 import { File } from '@strapi/icons'
 import { useFetchClient, useStrapiApp } from '@strapi/strapi/admin'
 import { Checkbox } from '@strapi/design-system'
+import { useQueryParams } from '@strapi/strapi/admin'
 
 interface LinkFieldProps {
   name: string
@@ -45,6 +46,8 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
     } as LinkFieldValue)
 
   const { get, post } = useFetchClient()
+  const [{ query }] = useQueryParams()
+  const locale = ((query as any).plugins as any)?.i18n?.locale as string | undefined
 
   // State for resources
   const [relations, setRelations] = useState<string[]>([])
@@ -52,6 +55,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
   const [isInitialized, setIsInitialized] = useState(false)
   const [isLoadingRelations, setIsLoadingRelations] = useState(false)
   const [showMediaLibrary, setShowMediaLibrary] = useState(false)
+  const [isGeneratingUrl, setIsGeneratingUrl] = useState(false)
 
   // Refs for URL generation debouncing and loop prevention
   const isGeneratingUrlRef = useRef(false)
@@ -94,7 +98,9 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
   const fetchRelationOptions = useCallback(
     async (relationKey: string, search?: string) => {
       try {
-        const params = search ? `?search=${encodeURIComponent(search)}` : ''
+        const params = search
+          ? `?search=${encodeURIComponent(search)}&locale=${locale}`
+          : `?locale=${locale}`
         const { data } = await get(`/link-field/relations/${relationKey}/options${params}`)
         setRelationOptions(data.options || [])
       } catch (error) {
@@ -102,7 +108,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
         setRelationOptions([])
       }
     },
-    [get],
+    [get, locale],
   )
 
   // Generate URL for resources only
@@ -129,10 +135,12 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
 
     isGeneratingUrlRef.current = true
     lastGeneratedValueRef.current = currentValueHash
+    setIsGeneratingUrl(true)
 
     try {
       const { data } = await post('/link-field/generate-url', {
         fieldData: value,
+        locale,
       })
       const newGeneratedUrl = data.generatedUrl || ''
 
@@ -150,8 +158,9 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
       }
     } finally {
       isGeneratingUrlRef.current = false
+      setIsGeneratingUrl(false)
     }
-  }, [value, post, name, onChange])
+  }, [value, post, name, onChange, locale])
 
   // Initialize relations on mount
   useEffect(() => {
@@ -170,7 +179,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
     } else {
       setRelationOptions([])
     }
-  }, [value.linkType, relations, fetchRelationOptions])
+  }, [value.linkType, relations, fetchRelationOptions, locale])
 
   // Handle URL generation and file URL setting
   useEffect(() => {
@@ -279,13 +288,13 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
           </Flex>
         )
       default:
-        if (value.linkType && relations.includes(value.linkType)) {
+        if (value.linkType && relations.includes(value.linkType) && !isLoadingRelations) {
           return (
             <SingleSelect
               placeholder='Select item'
-              value={value.relatedData?.id?.toString() || ''}
-              onChange={(selectedId: string) => {
-                const selected = relationOptions.find((opt) => opt.id?.toString() === selectedId)
+              value={value.relatedData?.id}
+              onChange={(selectedId: number) => {
+                const selected = relationOptions.find((opt) => +(opt.id as number) === +selectedId)
                 handleChange('relatedData', selected)
               }}
               disabled={disabled}
@@ -294,7 +303,7 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
               }}
             >
               {relationOptions.map((option) => (
-                <SingleSelectOption key={option.id} value={option.id?.toString()}>
+                <SingleSelectOption key={option.id} value={+(option.id as number)}>
                   {option.title || option.name || option.slug || `Item ${option.id}`}
                 </SingleSelectOption>
               ))}
@@ -368,9 +377,15 @@ const LinkField: React.FC<LinkFieldProps> = (props) => {
             Open in new tab
           </Checkbox>
           <Box>
-            <Typography variant='pi' textColor='neutral600' fontWeight='bold'>
-              {value.url}
-            </Typography>
+            {isGeneratingUrl ? (
+              <Typography variant='pi' textColor='neutral500'>
+                Generating…
+              </Typography>
+            ) : (
+              <Typography variant='pi' textColor='neutral600' fontWeight='bold'>
+                {value.url}
+              </Typography>
+            )}
           </Box>
         </Flex>
       </Flex>

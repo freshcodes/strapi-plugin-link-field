@@ -21,14 +21,16 @@ module.exports = {
     enabled: true,
     config: {
       relations: {
-        'api::article.article': {
-          urlTemplate: '/articles/{slug}',
-        },
         'api::page.page': {
           urlTemplate: '/pages/{slug}',
         },
         'api::product.product': {
           urlTemplate: '/products/{id}',
+        },
+        // there is also the support for nested subpaths within the same entity (as long as they exist)
+        'api::article.article': {
+          urlTemplate:
+            '/articles/{article_category.article_category_group.slug}/{article_category.slug}/{slug}',
         },
       },
     },
@@ -41,7 +43,7 @@ Template variables are replaced with actual values from the related content:
 - `{id}` → Content ID
 - `{slug}` → Content slug
 - `{title}` → Content title
-- Any other field name from the content
+- Any other field name from the content (it can be also a reference to a relation with other entities, as long as you specify the final field eg. slug, documentId)
 
 ## Data Structure
 
@@ -64,6 +66,34 @@ type LinkFieldData = {
   url?: string
 }
 ```
+
+## Batch Update
+
+Anytime you want to change the plugin configuration, so that the url template changes, you can use the "Regenerate Urls" button on the list view of the defined entities in order to batch update all of the entities that are using the Link custom field in their schema (also in 1 level nested relations such as dynamic-zones).
+This will update all of the "published" documents (in case of a draft/publish enabled content-type), since the drafts will always require a manual check.
+
+## Localizations support
+
+This plugin supports also the i18n native plugin offered by Strapi. The related entities will automatically pick the correct entities based on the locale provided by the admin panel.
+To do so you can extend the configuration like this:
+
+```javascript
+ config: {
+      relations: {
+        'api::page.page': {
+          urlTemplate: '/pages/{slug}',
+        },
+        'api::article.article': {
+          urlTemplate: {
+            en: '/articles/{slug}',
+            it: '/articoli/{slug}',
+          },
+        },
+      }
+ }
+```
+
+By changing the value of `urlTemplate` from string to an object, the plugin will automatically recognize that you're setting up different values for each locale, where the key of the object must be the ISO-code value of the locale present in the Strapi installation.
 
 ## License
 

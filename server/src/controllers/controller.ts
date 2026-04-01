@@ -15,8 +15,8 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
   async getRelationOptions(ctx) {
     try {
       const { relationKey } = ctx.params
-      const { search } = ctx.query
-
+      const { search, locale } = ctx.query
+      console.log('controller', locale)
       if (!relationKey) {
         ctx.throw(400, 'Relation key is required')
       }
@@ -24,7 +24,7 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
       const options = await strapi
         .plugin('link-field') // Changed from 'strapi-plugin-link-field'
         .service('service')
-        .getRelationOptions(relationKey, search)
+        .getRelationOptions(relationKey, search, locale)
 
       ctx.body = { options }
     } catch (error) {
@@ -33,18 +33,38 @@ const controller = ({ strapi }: { strapi: Core.Strapi }) => ({
     }
   },
 
+  async regenerateUrls(ctx) {
+    try {
+      const { relationKey } = ctx.params
+      const { locale } = ctx.request.body
+      if (!relationKey) {
+        ctx.throw(400, 'Relation key is required')
+      }
+
+      const result = await strapi
+        .plugin('link-field')
+        .service('service')
+        .regenerateUrlsForRelation(relationKey, locale)
+
+      ctx.body = result
+    } catch (error) {
+      console.error('Controller: regenerateUrls error:', error)
+      ctx.throw(500, `Failed to regenerate URLs: ${error.message}`)
+    }
+  },
+
   async generateUrl(ctx) {
     try {
-      const { fieldData } = ctx.request.body
+      const { fieldData, locale } = ctx.request.body
 
       if (!fieldData) {
         ctx.throw(400, 'Field data is required')
       }
 
-      const generatedUrl = strapi
-        .plugin('link-field') // Changed from 'strapi-plugin-link-field'
+      const generatedUrl = await strapi
+        .plugin('link-field')
         .service('service')
-        .generateUrl(fieldData)
+        .generateUrl(fieldData, locale)
 
       ctx.body = { generatedUrl }
     } catch (error) {
