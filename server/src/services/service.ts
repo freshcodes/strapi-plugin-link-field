@@ -150,7 +150,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
         return ''
       } catch (error) {
         console.error('Service: error generating URL:', error)
-        return ''
+        throw new Error('Service: error generating URL')
       }
     },
 
@@ -201,19 +201,22 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
       let skipped = 0
       let errors = 0
 
-      // Scan every api:: content type looking for link-field attributes
-      for (const [uid, contentType] of Object.entries(strapi.contentTypes)) {
-        if (!uid.startsWith('api::')) continue
+      const contentType = strapi.contentTypes[relationKey]
+      const hasDraftAndPublish = contentType.options?.draftAndPublish === true
 
-        const linkFieldAttrs = Object.entries(contentType.attributes)
-          .filter(
-            ([, attr]: [string, any]) =>
-              attr.customField === 'plugin::link-field.link-field' || attr.type === 'dynamiczone',
-          )
-          .map(([name]) => name)
+      if (!contentType) {
+        throw new Error(`Content type not found: "${relationKey}"`)
+      }
 
-        if (linkFieldAttrs.length === 0) continue
+      const linkFieldAttrs = Object.entries(contentType.attributes)
+        .filter(
+          ([, attr]: [string, any]) =>
+            attr.customField === 'plugin::link-field.link-field' || attr.type === 'dynamiczone',
+        )
+        .map(([name]) => name)
 
+      if (linkFieldAttrs.length > 0) {
+        const uid = relationKey
         // Paginate through all documents of this content type
         const PAGE_SIZE = 100
         let offset = 0
@@ -224,7 +227,6 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
               start: offset,
               limit: PAGE_SIZE,
               locale,
-              status: 'published',
               populate: '*',
             })) as Record<string, unknown>[]
           } catch (err) {
@@ -250,42 +252,76 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
                 if (fieldData.some((x) => (x.link as LinkFieldValue)?.linkType)) {
                   try {
                     // some of the fields have a nested link component
-                    const updateObj: GenericStrapiComponentWithLink[] = []
+                    const updateObj: GenericStrapiComponentWithLink[] & number[] = []
                     for (const x of fieldData) {
                       const component = x as GenericStrapiComponentWithLink
                       if (component.link) {
-                        const newUrl = await this.generateUrl(component.link, locale)
-                        if (typeof newUrl === 'string') {
-                          // the generateUrl has returned a new string
-                          updateObj.push({
-                            __component: component.__component,
-                            // id: component.id,
-                            link: {
-                              ...component.link,
-                              url: newUrl,
-                            },
-                          })
+                        // we have to regenerate the link only in case of a link relation with other entities
+                        if (
+                          component.link.linkType !== 'file' &&
+                          component.link.linkType !== 'url'
+                        ) {
+                          const newUrl = await this.generateUrl(component.link, locale)
+                          delete component.link.id
+                          if (typeof newUrl === 'string') {
+                            // the generateUrl has returned a new string
+                            updateObj.push({
+                              __component: component.__component,
+                              // id: component.id,
+                              link: {
+                                ...component.link,
+                                url: newUrl,
+                              },
+                            })
+                          } else {
+                            // the generateUrl has return either "" or false
+                            updateObj.push(component)
+                          }
                         } else {
-                          // the generateUrl has return either "" or false
-                          updateObj.push({
-                            __component: component.__component,
-                            // id: component.id,
-                            link: {},
-                          })
+                          // updateObj.push({
+                          //   __component: component.__component,
+                          //   id: component.id,
+                          // })
+                          updateObj.push(component)
                         }
                       } else {
-                        updateObj.push({
-                          __component: component.__component,
-                          id: component.id,
-                        })
+                        // updateObj.push({
+                        //   __component: component.__component,
+                        //   id: component.id,
+                        // })
+                        updateObj.push(component)
                       }
                     }
-                    await strapi.documents(uid as UID.CollectionType).update({
-                      documentId: entity.documentId as string,
-                      locale,
-                      data: { [attr]: updateObj } as any,
-                      status: 'published',
-                    })
+                    /**
+                     * if draft/publish is enabled, we first update the draft and then publish it
+                     */
+                    if (hasDraftAndPublish) {
+                      await strapi.documents(uid as UID.CollectionType).update({
+                        documentId: entity.documentId as string,
+                        locale,
+                        data: { [attr]: updateObj } as any,
+                      })
+                      const publishedEntry = await strapi
+                        .documents(uid as UID.CollectionType)
+                        .findOne({
+                          documentId: entity.documentId as string,
+                          locale,
+                          status: 'published',
+                          // data: { [attr]: updateObj } as any,
+                        })
+                      if (publishedEntry) {
+                        await strapi.documents(uid as UID.CollectionType).publish({
+                          documentId: publishedEntry.documentId as string,
+                          locale,
+                        })
+                      }
+                    } else {
+                      await strapi.documents(uid as UID.CollectionType).update({
+                        documentId: entity.documentId as string,
+                        locale,
+                        data: { [attr]: updateObj } as any,
+                      })
+                    }
                     updated++
                   } catch (error) {
                     console.error(

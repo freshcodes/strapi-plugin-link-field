@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { Button, Flex, Typography } from '@strapi/design-system'
 import { useFetchClient, useQueryParams } from '@strapi/strapi/admin'
-import { useMatch } from 'react-router-dom'
+import { unstable_useContentManagerContext as useContentManagerContext } from '@strapi/strapi/admin'
 
 interface RegenerateResult {
   updated: number
@@ -13,14 +13,11 @@ const RegenerateUrlsButton: React.FC = () => {
   const { post, get } = useFetchClient()
   const [{ query }] = useQueryParams()
   const locale = ((query as any).plugins as any)?.i18n?.locale as string | undefined
+  const { model } = useContentManagerContext()
 
   const [configuredRelations, setConfiguredRelations] = useState<string[]>([])
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
   const [result, setResult] = useState<RegenerateResult | null>(null)
-
-  // Match the content-manager list view route to extract the current collection type UID
-  const match = useMatch('/content-manager/collection-types/:collectionType')
-  const collectionType = match?.params?.collectionType
 
   useEffect(() => {
     get('/link-field/relations')
@@ -29,11 +26,11 @@ const RegenerateUrlsButton: React.FC = () => {
   }, [get])
 
   const handleRegenerate = useCallback(async () => {
-    if (!collectionType) return
+    if (!model) return
     setStatus('loading')
     setResult(null)
     try {
-      const { data } = await post(`/link-field/relations/${collectionType}/regenerate-urls`, {
+      const { data } = await post(`/link-field/relations/${model}/regenerate-urls`, {
         locale,
       })
       setResult(data)
@@ -41,10 +38,10 @@ const RegenerateUrlsButton: React.FC = () => {
     } catch {
       setStatus('error')
     }
-  }, [collectionType, post, locale])
+  }, [model, post, locale])
 
   // Only render when the current list view is a configured relation
-  if (!collectionType || !configuredRelations.includes(collectionType)) {
+  if (!model || !configuredRelations.includes(model)) {
     return null
   }
 
