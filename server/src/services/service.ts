@@ -31,14 +31,13 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
   return {
     getPluginConfig() {
       try {
-        const config = strapi.config.get('plugin.link-field', {
+        const config = strapi.config.get('plugin::link-field', {
           relations: {},
-          translationsMap: {},
         })
         return config
       } catch (error) {
         console.error('Service: error getting plugin config:', error)
-        return { relations: {}, translationsMap: {} }
+        return { relations: {} }
       }
     },
 
@@ -93,38 +92,48 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
 
         if (relatedData && linkType.startsWith('api::')) {
           const config = this.getPluginConfig()
-          const translationsMap = config.translationsMap
           const relationConfig = config.relations[linkType]
 
           if (relationConfig?.urlTemplate) {
+            let finalUrlTemplate = ''
+            const urlTemplateConfig = relationConfig.urlTemplate
+            /**
+             * we check if the urlTemplate is a string or an object
+             */
+            if (typeof urlTemplateConfig === 'object') {
+              /**
+               * In case of an object that means that we have
+               * a multiple configuration based on locale
+               * so we check the correct config for the current locale
+               * otherwise fallback to first entry
+               */
+              if (urlTemplateConfig[locale]) {
+                finalUrlTemplate = urlTemplateConfig[locale]
+              } else {
+                throw new Error(`Missing locale config in urlTemplate for: ${locale}`)
+              }
+            } else {
+              /**
+               * the urlTemplate config is a simple string, so nothing changes
+               */
+              finalUrlTemplate = urlTemplateConfig
+            }
+
             // Extract all dotted-path variable paths, e.g. 'article_category.article_category_group.slug'
-            const dottedPaths = [...relationConfig.urlTemplate.matchAll(/\{([\w.]+)\}/g)]
+            const dottedPaths = [...finalUrlTemplate.matchAll(/\{([\w.]+)\}/g)]
               .map((m) => m[1])
               .filter((p) => p.includes('.'))
-            // Extract all keys to translate
-            const keysToTranslate = [...relationConfig.urlTemplate.matchAll(/\[(\w+)\]/g)].map(
-              (m) => m[1],
-            )
-            let urlTemplate = relationConfig.urlTemplate
-            /**
-             * if there are keys to translate
-             * prepare the url template with the correct translation
-             */
-            if (keysToTranslate.length > 0) {
-              for (const key of keysToTranslate) {
-                if (translationsMap[locale][key]) {
-                  urlTemplate = urlTemplate.replace(`[${key}]`, translationsMap[locale][key])
-                }
-              }
-            }
 
             let data: Record<string, unknown> = { ...relatedData }
 
             if (dottedPaths.length > 0 && relatedData.id != null) {
               const populate = buildPopulate(dottedPaths)
-              const populated = await strapi
-                .documents(linkType as UID.CollectionType)
-                .findOne({ documentId: relatedData.documentId, populate, status: 'published' })
+              const populated = await strapi.documents(linkType as UID.CollectionType).findOne({
+                documentId: relatedData.documentId,
+                populate,
+                status: 'published',
+                locale,
+              })
               if (populated) {
                 data = { ...data, ...populated }
               } else {
@@ -134,7 +143,7 @@ const service = ({ strapi }: { strapi: Core.Strapi }) => {
               }
             }
 
-            return this.processUrlTemplate(urlTemplate, data)
+            return this.processUrlTemplate(finalUrlTemplate, data)
           }
         }
 
